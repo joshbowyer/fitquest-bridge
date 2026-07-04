@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background layer for the adaptive launcher icon
+         (Android 8+ / API 26+). Matches the SVG's dark navy fill so
+         the adaptive-icon mask edges align with the rounded square
+         baked into ic_launcher_foreground.png. Same brand colour as
+         FitQuest (web/public/favicon.svg). -->
+    <color name="ic_launcher_background">#05050a</color>
+</resources>

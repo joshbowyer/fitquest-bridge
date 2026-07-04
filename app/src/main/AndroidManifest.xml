@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+        Battery-optimization exemption. Without this, Android
+        may kill the foreground service during deep doze,
+        especially on OEM ROMs with aggressive background
+        restrictions. The user grants it via a Settings button
+        that opens the system dialog (no in-app prompt
+        possible for this permission on API 30+).
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!--
+        Storage model: GB's app-private external files dir
+            /sdcard/Android/data/nodomain.freeyourgadget.gadgetbridge/files/{mac}/{TYPE}/{YEAR}/*.fit
+        read via su on rooted devices (the app's primary use case).
+        On non-rooted devices the su paths are no-ops and the
+        walker falls back to the regular File API, which the OS
+        blocks under Android 11+ scoped storage. For non-rooted
+        users the practical workaround is to point Gadgetbridge's
+        AutoExport FIT at a public dir (e.g. /sdcard/Download/)
+        and reconfigure the package name accordingly.
+    -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <application
+        android:name=".BridgeApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="FitQuestBridge"
+        android:requestLegacyExternalStorage="true"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FitQuestBridge"
+        tools:targetApi="33">
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:label="FitQuestBridge">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+    </application>
+</manifest>
