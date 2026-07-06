@@ -70,25 +70,6 @@ class FitFileObserver(
      */
     private var pollsSincePrune = 0
 
-    /**
-     * Freshness window in minutes. The su-find command uses
-     * `-mmin -FRESHNESS_MIN` to ignore any file older than this.
-     * Safety net for the case where the persisted dedup set
-     * ever gets out of sync (e.g., user clears app data, GB
-     * writes a new file with a path the bridge has never seen,
-     * a clock-drift issue, etc.). 60 min is generous enough to
-     * catch any in-flight GB sync without dragging in historical
-     * files from past syncs.
-     */
-    /**
-     * How often the periodic poll re-evaluates the persisted
-     * known-file-paths set against the current dir contents and
-     * drops any entries that no longer exist on disk. Bounds
-     * the persisted set's growth — files the user deletes from
-     * GB's dir (or that GB prunes) get cleaned out of the dedup
-     * table every PRUNE_EVERY_POLLS polls.
-     */
-
     fun start() {
         if (!settings.hasStoragePermission()) {
             Log.w(tag, "start(): no storage permission; clearing pending and waiting")
@@ -350,15 +331,6 @@ class FitFileObserver(
         private const val POLL_INTERVAL_MS = 15L * 60L * 1000L
 
         /**
-         * Freshness window in minutes. Only files modified within
-         * the last N minutes are considered. Mitigates the
-         * "ballooning file list" concern — a user with 18 months
-         * of accumulated GB syncs has 100k+ files; we only ever
-         * walk the ones from the last hour.
-         */
-        private const val FRESHNESS_MIN = 60L
-
-        /**
          * How often the persisted dedup set is pruned (in poll
          * counts). Every 10 polls at the 15-min cadence = ~2.5 h.
          * Bounds the persisted set's growth without churn.
@@ -446,16 +418,30 @@ class FitFileObserver(
          * depth ≤ [GB_FILES_MAX_DEPTH] under [rootDirPath].
          */
         internal fun findFitFilesViaSu(rootDirPath: String): List<String> {
-            // `-mmin -N` means "modified within the last N minutes".
-            // The freshness window limits the walker's scope to
-            // recently-written files. Anything older is either
-            // historical (already uploaded by a previous bridge
-            // run) or stale data we don't care about. This is a
-            // safety net on top of the persisted known-paths dedup
-            // set; together they handle every restart case without
-            // re-uploading the entire history.
+            // No `-mmin` filter — the persisted known-paths dedup
+            // set is the source of truth for "have we already
+            // uploaded this file?". Without the freshness window,
+            // a Gadgetbridge re-sync (after a Bluetooth drop, a
+            // watch crash, or a long offline) writes a burst of
+            // FIT files whose `mtime` is the actual recording time
+            // (often 1+ hour old). The previous -mmin -60 filter
+            // silently dropped them, so a multi-hour workout gap
+            // would never make it to FitQuest.
+            //
+            // The set's periodic-prune pass (PRUNE_EVERY_POLLS
+            // polls) bounds its size: every ~2.5 h we walk the
+            // persisted set against the current dir contents and
+            // drop any entry whose file no longer exists. So a
+            // user with 18 months of accumulated GB syncs still
+            // pays only an O(visible-files) cost per poll, not
+            // O(18-month-history).
+            //
+            // Backstop: the api's `(userId, performedAt)` UNIQUE
+            // constraint on Workout rejects any duplicate upload
+            // even if the persisted dedup set ever gets out of
+            // sync.
             val cmd = "find '${rootDirPath}' -maxdepth ${GB_FILES_MAX_DEPTH} " +
-                "-name '*.fit' -type f -mmin -${FRESHNESS_MIN} 2>/dev/null"
+                "-name '*.fit' -type f 2>/dev/null"
             val result = runAsRoot(cmd)
             if (result.first != 0 && result.second.isBlank()) return emptyList()
             return result.second.split('\n').filter { it.isNotBlank() }
