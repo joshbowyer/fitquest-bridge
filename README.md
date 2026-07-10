@@ -34,3 +34,7 @@ is a small standalone Android service that:
 Uses the `DEVICE` session kind — login issues a 1-year bearer token
 (via `POST /auth/device-login`) that the bridge stores in
 `SharedPreferences`. Revoke from FitQuest → Settings → Active Devices.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](./LICENSE).
